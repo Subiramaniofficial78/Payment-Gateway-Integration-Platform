@@ -3,7 +3,7 @@
 A full-stack Django + Django REST Framework payment gateway integration platform supporting **secure transactions**, **multiple payment methods**, **multi-gateway routing (Razorpay, Stripe, PayPal)**, **cryptographic payment & webhook verification**, **partial/full refunds**, **PDF invoice generation**, **Excel exports**, **Chart.js analytics**, and **recurring subscription management**.
 
 ## Task Link
-- Internship Task Link: `<Add your internship task URL here>`
+- Internship Task Link: `https://www.freeinternships.in/python-full-stack-internship/python-full-stack-internship-free-payment-gateway-integration-py-fn-004.php`
 
 ---
 
