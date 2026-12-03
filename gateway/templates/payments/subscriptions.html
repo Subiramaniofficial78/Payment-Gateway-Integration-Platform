@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+
+{% block title %}Subscriptions - PayFlow Gateway{% endblock %}
+
+{% block content %}
+<div class="grid-2" style="align-items:start;">
+  <div class="card">
+    <h1 class="card-title">Start Recurring Subscription</h1>
+    <p class="card-subtitle">Activate a recurring billing plan linked to your PayFlow account.</p>
+
+    <form method="post">
+      {% csrf_token %}
+      <div class="form-group">
+        <label class="form-label" for="id_plan_name">Subscription Plan</label>
+        <select name="plan_name" id="id_plan_name" class="form-control">
+          {% for code, label in form.fields.plan_name.choices %}
+            <option value="{{ code }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="id_currency">Billing Currency</label>
+        <select name="currency" id="id_currency" class="form-control">
+          {% for code, label in form.fields.currency.choices %}
+            <option value="{{ code }}" {% if code == 'INR' %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Activate Subscription</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">Your Subscriptions</h2>
+    <p class="card-subtitle">Manage active recurring plans or cancel at any time.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Plan</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Valid Until</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sub in subscriptions %}
+            <tr>
+              <td>
+                <strong>{{ sub.plan_name }}</strong>
+                <div style="font-size:0.78rem; color:var(--muted);"><code>{{ sub.subscription_id }}</code></div>
+              </td>
+              <td>{{ sub.currency }} {{ sub.amount }}</td>
+              <td><span class="badge badge-{{ sub.status }}">{{ sub.get_status_display }}</span></td>
+              <td>{{ sub.end_date|date:"Y-m-d" }}</td>
+              <td>
+                {% if sub.status == 'active' %}
+                  <form method="post" action="{% url 'gateway:subscription_cancel' sub.subscription_id %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger btn-sm">Cancel</button>
+                  </form>
+                {% else %}
+                  <span style="font-size:0.82rem; color:var(--muted);">Closed</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" style="text-align:center; color:var(--muted);">No subscriptions yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

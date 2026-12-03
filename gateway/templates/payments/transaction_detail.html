@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+
+{% block title %}Transaction {{ transaction.transaction_id }} - PayFlow Gateway{% endblock %}
+
+{% block content %}
+<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1.25rem; flex-wrap:wrap; gap:0.75rem;">
+  <div>
+    <h1 class="card-title" style="font-size:1.4rem;">Transaction {{ transaction.transaction_id }}</h1>
+    <p class="card-subtitle" style="margin:0;">Created {{ transaction.created_at|date:"Y-m-d H:i:s" }} UTC &middot; Gateway: {{ transaction.gateway_name|title }}</p>
+  </div>
+  <div style="display:flex; gap:0.5rem;">
+    {% with inv=transaction.invoices.first %}
+      {% if inv %}
+        <a href="{% url 'gateway:invoice_download' inv.invoice_number %}" class="btn btn-primary">Download Invoice PDF</a>
+      {% endif %}
+    {% endwith %}
+    <a href="{% url 'gateway:dashboard' %}" class="btn btn-outline">Back to Dashboard</a>
+  </div>
+</div>
+
+<div class="grid-2" style="align-items: start;">
+  <div class="card">
+    <h2 class="card-title">Payment Details</h2>
+    <table>
+      <tbody>
+        <tr><th>Status</th><td><span class="badge badge-{{ transaction.status }}">{{ transaction.get_status_display }}</span></td></tr>
+        <tr><th>Amount</th><td><strong>{{ transaction.currency }} {{ transaction.amount }}</strong></td></tr>
+        <tr><th>Total Refunded</th><td>{{ transaction.currency }} {{ transaction.total_refunded }}</td></tr>
+        <tr><th>Remaining Refundable</th><td>{{ transaction.currency }} {{ transaction.refundable_amount }}</td></tr>
+        <tr><th>Payment Method</th><td>{{ transaction.get_payment_method_display }}</td></tr>
+        {% if transaction.card_last_four %}
+          <tr><th>Card</th><td>{{ transaction.card_type }} •••• {{ transaction.card_last_four }}</td></tr>
+        {% endif %}
+        <tr><th>Gateway Order ID</th><td><code>{{ transaction.gateway_transaction_id|default:"N/A" }}</code></td></tr>
+        <tr><th>Description</th><td>{{ transaction.description|default:"-" }}</td></tr>
+        <tr><th>Completed At</th><td>{% if transaction.completed_at %}{{ transaction.completed_at|date:"Y-m-d H:i:s" }} UTC{% else %}-{% endif %}</td></tr>
+      </tbody>
+    </table>
+
+    {% if transaction.status == 'processing' or transaction.status == 'pending' %}
+      <div style="margin-top:1rem;">
+        <a href="{% url 'gateway:payment_process' transaction.transaction_id %}" class="btn btn-primary">Resume Verification</a>
+      </div>
+    {% endif %}
+  </div>
+
+  <div>
+    {% if transaction.status == 'completed' or transaction.status == 'refunded' %}
+      {% if transaction.refundable_amount > 0 %}
+        <div class="card">
+          <h2 class="card-title">Issue Refund</h2>
+          <p class="card-subtitle">Process a full or partial refund back to the customer's original payment source.</p>
+          <form method="post" action="{% url 'gateway:refund_create' transaction.transaction_id %}">
+            {% csrf_token %}
+            <div class="form-group">
+              <label class="form-label" for="id_refund_amount">Refund Amount ({{ transaction.currency }})</label>
+              <input type="number" step="0.01" min="0.01" max="{{ transaction.refundable_amount }}" name="amount" id="id_refund_amount"
+                     class="form-control" value="{{ transaction.refundable_amount }}" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="id_refund_reason">Reason</label>
+              <input type="text" name="reason" id="id_refund_reason" class="form-control"
+                     placeholder="Customer requested cancellation" required>
+            </div>
+            <button type="submit" class="btn btn-danger" style="width:100%;">Process Refund</button>
+          </form>
+        </div>
+      {% endif %}
+    {% endif %}
+
+    <div class="card">
+      <h2 class="card-title">Refund History</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Refund ID</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ref in transaction.refunds.all %}
+              <tr>
+                <td><code>{{ ref.refund_id }}</code></td>
+                <td>{{ transaction.currency }} {{ ref.amount }}</td>
+                <td><span class="badge badge-{{ ref.status }}">{{ ref.get_status_display }}</span></td>
+                <td>{{ ref.reason }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" style="color:var(--muted); text-align:center;">No refunds issued for this transaction.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

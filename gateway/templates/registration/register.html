@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+
+{% block title %}Register - PayFlow Gateway{% endblock %}
+
+{% block content %}
+<div style="max-width: 480px; margin: 2rem auto;">
+  <div class="card">
+    <h1 class="card-title">Create Account</h1>
+    <p class="card-subtitle">Register to initiate secure multi-method payments and download invoices.</p>
+
+    <form method="post">
+      {% csrf_token %}
+      {% for field in form %}
+        <div class="form-group">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          <input
+            type="{{ field.field.widget.input_type|default:'text' }}"
+            name="{{ field.html_name }}"
+            id="{{ field.id_for_label }}"
+            value="{{ field.value|default:'' }}"
+            class="form-control"
+            {% if field.field.required %}required{% endif %}
+          >
+          {% if field.errors %}
+            <div class="error-text">{{ field.errors|join:', ' }}</div>
+          {% endif %}
+        </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Create Account</button>
+    </form>
+
+    <p style="margin-top: 1rem; font-size: 0.9rem; color: var(--muted); text-align: center;">
+      Already registered? <a href="{% url 'gateway:login' %}">Sign in</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

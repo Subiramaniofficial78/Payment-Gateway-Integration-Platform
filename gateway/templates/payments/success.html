@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+
+{% block title %}Payment Successful - PayFlow Gateway{% endblock %}
+
+{% block content %}
+<div style="max-width: 640px; margin: 1.5rem auto;">
+  <div class="card" style="border-top: 4px solid var(--success);">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.75rem;">
+      <h1 class="card-title" style="color:var(--success); margin:0;">Payment Completed</h1>
+      <span class="badge badge-completed">{{ transaction.get_status_display }}</span>
+    </div>
+    <p class="card-subtitle">Your payment was verified and logged securely. Your PDF receipt is ready below.</p>
+
+    <div class="table-wrap" style="margin-bottom:1.25rem;">
+      <table>
+        <tbody>
+          <tr><th>Transaction ID</th><td><code>{{ transaction.transaction_id }}</code></td></tr>
+          <tr><th>Gateway Reference</th><td><code>{{ transaction.gateway_transaction_id }}</code></td></tr>
+          <tr><th>Amount Paid</th><td><strong>{{ transaction.currency }} {{ transaction.amount }}</strong></td></tr>
+          <tr><th>Method</th><td>{{ transaction.get_payment_method_display }}{% if transaction.card_last_four %} ({{ transaction.card_type }} •••• {{ transaction.card_last_four }}){% endif %}</td></tr>
+          <tr><th>Completed At</th><td>{{ transaction.completed_at|date:"Y-m-d H:i:s" }} UTC</td></tr>
+          {% if invoice %}
+            <tr><th>Invoice Number</th><td><strong>{{ invoice.invoice_number }}</strong></td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+
+    <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+      {% if invoice %}
+        <a href="{% url 'gateway:invoice_download' invoice.invoice_number %}" class="btn btn-primary">Download PDF Receipt</a>
+      {% endif %}
+      <a href="{% url 'gateway:transaction_detail' transaction.transaction_id %}" class="btn btn-outline">View Details / Refund</a>
+      <a href="{% url 'gateway:dashboard' %}" class="btn btn-outline">Go to Dashboard</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

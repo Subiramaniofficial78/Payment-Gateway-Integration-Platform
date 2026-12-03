@@ -1,0 +1,257 @@
+{% extends 'base.html' %}
+
+{% block title %}Payment Dashboard &amp; Analytics - PayFlow Gateway{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem; margin-bottom:1.25rem;">
+  <div>
+    <h1 class="card-title" style="font-size:1.5rem;">Payment Analytics &amp; Transaction History</h1>
+    <p class="card-subtitle" style="margin:0;">Monitor multi-gateway volume, filter transactions, download PDF invoices, and export Excel reports.</p>
+  </div>
+  <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+    <a href="{% url 'gateway:payment_initiate' %}" class="btn btn-primary">+ New Payment</a>
+    <a href="{% url 'gateway:export_excel' %}?status={{ filter_status }}&method={{ filter_method }}" class="btn btn-outline">Export Excel (.xlsx)</a>
+  </div>
+</div>
+
+<!-- KPI Summary Cards -->
+<div class="grid-4" style="margin-bottom:1.5rem;">
+  <div class="kpi-card">
+    <div class="kpi-label">Completed Volume</div>
+    <div class="kpi-value" style="color:var(--primary);">{{ total_volume|floatformat:2 }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Transactions</div>
+    <div class="kpi-value">{{ total_count }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Success Rate</div>
+    <div class="kpi-value" style="color:var(--success);">{{ success_rate }}%</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Refunded</div>
+    <div class="kpi-value" style="color:var(--danger);">{{ total_refunded|floatformat:2 }}</div>
+  </div>
+</div>
+
+<!-- Chart.js Analytics -->
+<div class="grid-3" style="margin-bottom:1.5rem;">
+  <div class="card" style="margin-bottom:0;">
+    <h3 style="margin-top:0; font-size:1rem;">Daily Completed Volume</h3>
+    <canvas id="dailyChart" height="190"></canvas>
+  </div>
+  <div class="card" style="margin-bottom:0;">
+    <h3 style="margin-top:0; font-size:1rem;">Payment Methods</h3>
+    <canvas id="methodsChart" height="190"></canvas>
+  </div>
+  <div class="card" style="margin-bottom:0;">
+    <h3 style="margin-top:0; font-size:1rem;">Transaction Statuses</h3>
+    <canvas id="statusChart" height="190"></canvas>
+  </div>
+</div>
+
+<!-- Filter & Search -->
+<div class="card">
+  <form method="get" style="display:grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap:0.75rem; align-items:end;">
+    <div>
+      <label class="form-label" for="q">Search</label>
+      <input type="text" id="q" name="q" value="{{ filter_q }}" class="form-control" placeholder="Transaction ID, gateway ref, description...">
+    </div>
+    <div>
+      <label class="form-label" for="status">Status</label>
+      <select id="status" name="status" class="form-control">
+        <option value="">All Statuses</option>
+        <option value="completed" {% if filter_status == 'completed' %}selected{% endif %}>Completed</option>
+        <option value="processing" {% if filter_status == 'processing' %}selected{% endif %}>Processing</option>
+        <option value="pending" {% if filter_status == 'pending' %}selected{% endif %}>Pending</option>
+        <option value="failed" {% if filter_status == 'failed' %}selected{% endif %}>Failed</option>
+        <option value="refunded" {% if filter_status == 'refunded' %}selected{% endif %}>Refunded</option>
+      </select>
+    </div>
+    <div>
+      <label class="form-label" for="method">Method</label>
+      <select id="method" name="method" class="form-control">
+        <option value="">All Methods</option>
+        <option value="credit_card" {% if filter_method == 'credit_card' %}selected{% endif %}>Credit Card</option>
+        <option value="debit_card" {% if filter_method == 'debit_card' %}selected{% endif %}>Debit Card</option>
+        <option value="upi" {% if filter_method == 'upi' %}selected{% endif %}>UPI</option>
+        <option value="net_banking" {% if filter_method == 'net_banking' %}selected{% endif %}>Net Banking</option>
+        <option value="wallet" {% if filter_method == 'wallet' %}selected{% endif %}>Wallet</option>
+        <option value="crypto" {% if filter_method == 'crypto' %}selected{% endif %}>Cryptocurrency</option>
+      </select>
+    </div>
+    <div>
+      <label class="form-label" for="currency">Currency</label>
+      <select id="currency" name="currency" class="form-control">
+        <option value="">All</option>
+        <option value="INR" {% if filter_currency == 'INR' %}selected{% endif %}>INR</option>
+        <option value="USD" {% if filter_currency == 'USD' %}selected{% endif %}>USD</option>
+        <option value="EUR" {% if filter_currency == 'EUR' %}selected{% endif %}>EUR</option>
+        <option value="GBP" {% if filter_currency == 'GBP' %}selected{% endif %}>GBP</option>
+      </select>
+    </div>
+    <div style="display:flex; gap:0.45rem;">
+      <button type="submit" class="btn btn-primary">Filter</button>
+      <a href="{% url 'gateway:dashboard' %}" class="btn btn-outline">Reset</a>
+    </div>
+  </form>
+</div>
+
+<!-- Transactions Table -->
+<div class="card">
+  <h2 class="card-title">Transaction History</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Transaction ID</th>
+          <th>Gateway</th>
+          <th>Method</th>
+          <th>Amount</th>
+          <th>Status</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for txn in transactions %}
+          <tr>
+            <td>
+              <a href="{% url 'gateway:transaction_detail' txn.transaction_id %}">
+                <strong>{{ txn.transaction_id }}</strong>
+              </a>
+              {% if txn.description %}<div style="font-size:0.8rem; color:var(--muted);">{{ txn.description|truncatechars:42 }}</div>{% endif %}
+            </td>
+            <td>{{ txn.gateway_name|title }}</td>
+            <td>
+              {{ txn.get_payment_method_display }}
+              {% if txn.card_last_four %}<div style="font-size:0.78rem; color:var(--muted);">{{ txn.card_type }} •••• {{ txn.card_last_four }}</div>{% endif %}
+            </td>
+            <td><strong>{{ txn.currency }} {{ txn.amount }}</strong></td>
+            <td><span class="badge badge-{{ txn.status }}">{{ txn.get_status_display }}</span></td>
+            <td>{{ txn.created_at|date:"Y-m-d H:i" }}</td>
+            <td style="white-space:nowrap;">
+              <a href="{% url 'gateway:transaction_detail' txn.transaction_id %}" class="btn btn-outline btn-sm">Details</a>
+              {% with inv=txn.invoices.first %}
+                {% if inv %}
+                  <a href="{% url 'gateway:invoice_download' inv.invoice_number %}" class="btn btn-primary btn-sm">PDF</a>
+                {% endif %}
+              {% endwith %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7" style="text-align:center; color:var(--muted); padding:2rem;">
+              No transactions found. <a href="{% url 'gateway:payment_initiate' %}">Initiate your first payment</a>.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if is_paginated %}
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:1rem; font-size:0.9rem;">
+      <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+      <div style="display:flex; gap:0.5rem;">
+        {% if page_obj.has_previous %}
+          <a class="btn btn-outline btn-sm" href="?page={{ page_obj.previous_page_number }}&q={{ filter_q }}&status={{ filter_status }}&method={{ filter_method }}&currency={{ filter_currency }}">Previous</a>
+        {% endif %}
+        {% if page_obj.has_next %}
+          <a class="btn btn-outline btn-sm" href="?page={{ page_obj.next_page_number }}&q={{ filter_q }}&status={{ filter_status }}&method={{ filter_method }}&currency={{ filter_currency }}">Next</a>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+
+<!-- Recent Webhook Logs -->
+<div class="card">
+  <h2 class="card-title">Recent Webhook Events</h2>
+  <p class="card-subtitle">Incoming cryptographic webhook callbacks from Razorpay, Stripe, and PayPal.</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Event Type</th>
+          <th>Status</th>
+          <th>Received</th>
+          <th>Processed</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in webhook_logs %}
+          <tr>
+            <td><code>{{ log.event_type }}</code></td>
+            <td><span class="badge badge-{{ log.status }}">{{ log.status }}</span></td>
+            <td>{{ log.created_at|date:"Y-m-d H:i:s" }}</td>
+            <td>{% if log.processed_at %}{{ log.processed_at|date:"Y-m-d H:i:s" }}{% else %}-{% endif %}</td>
+            <td style="font-size:0.82rem; color:var(--muted);">{{ log.error_message|default:"Verified & handled"|truncatechars:60 }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="5" style="text-align:center; color:var(--muted);">No webhook logs recorded yet.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const dailyData = {{ chart_daily_json|safe }};
+  const methodData = {{ chart_methods_json|safe }};
+  const statusData = {{ chart_status_json|safe }};
+
+  if (typeof Chart !== 'undefined') {
+    new Chart(document.getElementById('dailyChart'), {
+      type: 'line',
+      data: {
+        labels: dailyData.labels.length ? dailyData.labels : ['No Data'],
+        datasets: [{
+          label: 'Volume',
+          data: dailyData.volumes.length ? dailyData.volumes : [0],
+          borderColor: '#4f46e5',
+          backgroundColor: 'rgba(79, 70, 229, 0.12)',
+          tension: 0.35,
+          fill: true,
+        }]
+      },
+      options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+    });
+
+    new Chart(document.getElementById('methodsChart'), {
+      type: 'doughnut',
+      data: {
+        labels: methodData.labels.length ? methodData.labels : ['No Data'],
+        datasets: [{
+          data: methodData.counts.length ? methodData.counts : [1],
+          backgroundColor: ['#4f46e5', '#059669', '#d97706', '#0284c7', '#7c3aed', '#dc2626'],
+        }]
+      },
+      options: { plugins: { legend: { position: 'bottom' } } }
+    });
+
+    new Chart(document.getElementById('statusChart'), {
+      type: 'bar',
+      data: {
+        labels: statusData.labels.length ? statusData.labels : ['No Data'],
+        datasets: [{
+          label: 'Transactions',
+          data: statusData.counts.length ? statusData.counts : [0],
+          backgroundColor: '#4f46e5',
+          borderRadius: 6,
+        }]
+      },
+      options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+  }
+</script>
+{% endblock %}

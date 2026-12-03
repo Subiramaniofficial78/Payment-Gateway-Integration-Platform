@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+
+{% block title %}Verify Payment - PayFlow Gateway{% endblock %}
+
+{% block content %}
+<div style="max-width: 640px; margin: 1.5rem auto;">
+  <div class="card">
+    <h1 class="card-title">Gateway Verification &amp; Authorization</h1>
+    <p class="card-subtitle">Complete cryptographic verification with {{ transaction.gateway_name|title }} to finalize your transaction.</p>
+
+    <div style="background: var(--surface-alt); border-radius: 10px; padding: 1rem 1.2rem; margin-bottom: 1.25rem;">
+      <div style="display:flex; justify-content:space-between; margin-bottom:0.45rem;">
+        <span style="color:var(--muted);">Transaction ID</span>
+        <strong>{{ transaction.transaction_id }}</strong>
+      </div>
+      <div style="display:flex; justify-content:space-between; margin-bottom:0.45rem;">
+        <span style="color:var(--muted);">Gateway Order Ref</span>
+        <code>{{ transaction.gateway_transaction_id }}</code>
+      </div>
+      <div style="display:flex; justify-content:space-between; margin-bottom:0.45rem;">
+        <span style="color:var(--muted);">Payment Method</span>
+        <span>{{ transaction.get_payment_method_display }}{% if transaction.card_last_four %} ({{ transaction.card_type }} •••• {{ transaction.card_last_four }}){% endif %}</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:1.15rem; padding-top:0.45rem; border-top:1px solid var(--border);">
+        <strong>Total Amount</strong>
+        <strong style="color:var(--primary);">{{ transaction.currency }} {{ transaction.amount }}</strong>
+      </div>
+    </div>
+
+    <div class="alert alert-info" style="font-size:0.85rem;">
+      <strong>HMAC-SHA256 Payload Signature:</strong><br>
+      <code style="word-break: break-all;">{{ expected_signature }}</code>
+    </div>
+
+    <div style="display:flex; gap:0.85rem; flex-wrap:wrap;">
+      <form method="post" action="{% url 'gateway:payment_verify' %}" style="flex:1;">
+        {% csrf_token %}
+        <input type="hidden" name="transaction_id" value="{{ transaction.transaction_id }}">
+        <input type="hidden" name="signature" value="{{ expected_signature }}">
+        <input type="hidden" name="gateway_payment_id" value="pay_verified_{{ transaction.transaction_id }}">
+        <input type="hidden" name="outcome" value="success">
+        <button type="submit" class="btn btn-success" style="width:100%;">
+          Authorize &amp; Complete Payment
+        </button>
+      </form>
+
+      <form method="post" action="{% url 'gateway:payment_verify' %}" style="flex:1;">
+        {% csrf_token %}
+        <input type="hidden" name="transaction_id" value="{{ transaction.transaction_id }}">
+        <input type="hidden" name="outcome" value="failure">
+        <input type="hidden" name="failure_reason" value="Bank authorization declined by user in sandbox.">
+        <button type="submit" class="btn btn-danger" style="width:100%;">
+          Simulate Payment Failure
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

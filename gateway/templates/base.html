@@ -1,0 +1,54 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}PayFlow Gateway Platform{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'gateway/css/style.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <header class="navbar">
+    <a href="{% url 'gateway:payment_initiate' %}" class="brand">
+      <span>PayFlow</span>
+      <span class="brand-badge">GATEWAY</span>
+    </a>
+    <nav class="nav-links">
+      {% if user.is_authenticated %}
+        <a href="{% url 'gateway:payment_initiate' %}">New Payment</a>
+        <a href="{% url 'gateway:dashboard' %}">Dashboard &amp; History</a>
+        <a href="{% url 'gateway:subscriptions' %}">Subscriptions</a>
+        <a href="/api/transactions/" target="_blank">REST API</a>
+        {% if user.is_staff %}
+          <a href="/admin/">Admin</a>
+        {% endif %}
+        <form method="post" action="{% url 'gateway:logout' %}" style="display:inline;">
+          {% csrf_token %}
+          <button type="submit" class="nav-logout-btn">Logout ({{ user.username }})</button>
+        </form>
+      {% else %}
+        <a href="{% url 'gateway:login' %}">Login</a>
+        <a href="{% url 'gateway:register' %}">Register</a>
+      {% endif %}
+    </nav>
+  </header>
+
+  <main class="container">
+    {% if messages %}
+      {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}error{% elif message.tags == 'success' %}success{% else %}info{% endif %}">
+          {{ message }}
+        </div>
+      {% endfor %}
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    PayFlow Payment Gateway Integration Platform &middot; Razorpay, Stripe &amp; PayPal Ready &middot; Secured with HMAC-SHA256
+  </footer>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

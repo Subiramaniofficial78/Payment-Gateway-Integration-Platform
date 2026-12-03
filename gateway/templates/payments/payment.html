@@ -1,0 +1,218 @@
+{% extends 'base.html' %}
+
+{% block title %}Secure Checkout - PayFlow Gateway{% endblock %}
+
+{% block content %}
+<div class="grid-2" style="align-items: start;">
+  <div class="card">
+    <h1 class="card-title">Secure Payment Checkout</h1>
+    <p class="card-subtitle">Select your gateway provider and payment method. Card numbers are Luhn-validated and masked immediately.</p>
+
+    <form method="post" id="paymentForm">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="alert alert-error">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label" for="id_amount">Amount</label>
+          <input type="number" step="0.01" min="1" name="amount" id="id_amount" class="form-control"
+                 value="{{ form.amount.value|default:'1499.00' }}" required>
+          {% if form.amount.errors %}<div class="error-text">{{ form.amount.errors|join:', ' }}</div>{% endif %}
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="id_currency">Currency</label>
+          <select name="currency" id="id_currency" class="form-control">
+            {% for code, label in form.fields.currency.choices %}
+              <option value="{{ code }}" {% if form.currency.value == code or not form.currency.value and code == 'INR' %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="id_gateway_name">Payment Gateway Provider</label>
+        <select name="gateway_name" id="id_gateway_name" class="form-control">
+          {% for code, label in form.fields.gateway_name.choices %}
+            <option value="{{ code }}" {% if form.gateway_name.value == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Payment Method</label>
+        <input type="hidden" name="payment_method" id="id_payment_method" value="{{ form.payment_method.value|default:'credit_card' }}">
+        <div class="method-tabs" id="methodTabs">
+          <button type="button" class="method-tab" data-method="credit_card">Credit Card</button>
+          <button type="button" class="method-tab" data-method="debit_card">Debit Card</button>
+          <button type="button" class="method-tab" data-method="upi">UPI</button>
+          <button type="button" class="method-tab" data-method="net_banking">Net Banking</button>
+          <button type="button" class="method-tab" data-method="wallet">Wallet</button>
+          <button type="button" class="method-tab" data-method="crypto">Crypto</button>
+        </div>
+        {% if form.payment_method.errors %}<div class="error-text">{{ form.payment_method.errors|join:', ' }}</div>{% endif %}
+      </div>
+
+      <!-- Card Fields -->
+      <div id="section-card" class="method-section">
+        <div class="form-group">
+          <label class="form-label" for="id_card_holder_name">Cardholder Name</label>
+          <input type="text" name="card_holder_name" id="id_card_holder_name" class="form-control"
+                 placeholder="Aarav Sharma" value="{{ form.card_holder_name.value|default:'' }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="id_card_number">Card Number (Luhn Validated)</label>
+          <input type="text" name="card_number" id="id_card_number" class="form-control"
+                 placeholder="4111 1111 1111 1111" maxlength="23">
+          {% if form.card_number.errors %}<div class="error-text">{{ form.card_number.errors|join:', ' }}</div>{% endif %}
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label" for="id_card_expiry">Expiry (MM/YY)</label>
+            <input type="text" name="card_expiry" id="id_card_expiry" class="form-control" placeholder="12/28" maxlength="7"
+                   value="{{ form.card_expiry.value|default:'' }}">
+            {% if form.card_expiry.errors %}<div class="error-text">{{ form.card_expiry.errors|join:', ' }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="id_card_cvv">CVV</label>
+            <input type="password" name="card_cvv" id="id_card_cvv" class="form-control" placeholder="123" maxlength="4">
+            {% if form.card_cvv.errors %}<div class="error-text">{{ form.card_cvv.errors|join:', ' }}</div>{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- UPI Fields -->
+      <div id="section-upi" class="method-section" style="display:none;">
+        <div class="form-group">
+          <label class="form-label" for="id_upi_id">UPI ID (Virtual Payment Address)</label>
+          <input type="text" name="upi_id" id="id_upi_id" class="form-control" placeholder="username@oksbi"
+                 value="{{ form.upi_id.value|default:'' }}">
+          {% if form.upi_id.errors %}<div class="error-text">{{ form.upi_id.errors|join:', ' }}</div>{% endif %}
+        </div>
+      </div>
+
+      <!-- Net Banking Fields -->
+      <div id="section-net_banking" class="method-section" style="display:none;">
+        <div class="form-group">
+          <label class="form-label" for="id_bank_name">Select Bank</label>
+          <select name="bank_name" id="id_bank_name" class="form-control">
+            <option value="">-- Choose Bank --</option>
+            <option value="HDFC Bank">HDFC Bank</option>
+            <option value="ICICI Bank">ICICI Bank</option>
+            <option value="State Bank of India">State Bank of India (SBI)</option>
+            <option value="Axis Bank">Axis Bank</option>
+            <option value="Kotak Mahindra Bank">Kotak Mahindra Bank</option>
+          </select>
+          {% if form.bank_name.errors %}<div class="error-text">{{ form.bank_name.errors|join:', ' }}</div>{% endif %}
+        </div>
+      </div>
+
+      <!-- Wallet Fields -->
+      <div id="section-wallet" class="method-section" style="display:none;">
+        <div class="form-group">
+          <label class="form-label" for="id_wallet_provider">Wallet Provider</label>
+          <select name="wallet_provider" id="id_wallet_provider" class="form-control">
+            <option value="">-- Choose Wallet --</option>
+            <option value="Paytm Wallet">Paytm Wallet</option>
+            <option value="Amazon Pay">Amazon Pay</option>
+            <option value="PhonePe Wallet">PhonePe Wallet</option>
+            <option value="PayPal Balance">PayPal Balance</option>
+          </select>
+          {% if form.wallet_provider.errors %}<div class="error-text">{{ form.wallet_provider.errors|join:', ' }}</div>{% endif %}
+        </div>
+      </div>
+
+      <!-- Crypto Fields -->
+      <div id="section-crypto" class="method-section" style="display:none;">
+        <div class="form-group">
+          <label class="form-label" for="id_crypto_network">Cryptocurrency Network</label>
+          <select name="crypto_network" id="id_crypto_network" class="form-control">
+            <option value="">-- Choose Network --</option>
+            <option value="USDC (Polygon)">USDC (Polygon)</option>
+            <option value="USDT (ERC-20)">USDT (ERC-20)</option>
+            <option value="Bitcoin (Lightning)">Bitcoin (Lightning)</option>
+          </select>
+          {% if form.crypto_network.errors %}<div class="error-text">{{ form.crypto_network.errors|join:', ' }}</div>{% endif %}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="id_description">Payment Description / Order Note</label>
+        <input type="text" name="description" id="id_description" class="form-control"
+               placeholder="Pro Plan Invoice / Order #1042" value="{{ form.description.value|default:'' }}">
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.8rem;">
+        Proceed to Verification
+      </button>
+    </form>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2 class="card-title">Security &amp; Gateway Guarantees</h2>
+      <p class="card-subtitle">Built with PCI-aware tokenization principles and cryptographic signature verification.</p>
+      <ul style="padding-left: 1.2rem; color: #334155; font-size: 0.92rem; margin: 0;">
+        <li style="margin-bottom: 0.55rem;"><strong>Zero Raw PAN/CVV Storage:</strong> Card numbers are validated with Luhn mod-10 and immediately masked to last 4 digits.</li>
+        <li style="margin-bottom: 0.55rem;"><strong>HMAC-SHA256 Verification:</strong> Every gateway order is signed and verified in constant time before completion.</li>
+        <li style="margin-bottom: 0.55rem;"><strong>Multi-Gateway Routing:</strong> Supports Razorpay, Stripe, and PayPal with seamless sandbox &amp; live SDK adapters.</li>
+        <li style="margin-bottom: 0.55rem;"><strong>Automated PDF Receipts:</strong> Paid transactions automatically generate downloadable ReportLab tax invoices.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0; font-size:1rem;">Test Card Quick-Fill (Sandbox)</h3>
+      <p style="font-size:0.86rem; color:var(--muted); margin-bottom:0.8rem;">
+        Use standard Luhn-valid test cards for sandbox testing:
+      </p>
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="fillTestCard('4111111111111111', '12/28', '123')">Visa Test Card</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="fillTestCard('5500000000000004', '10/29', '456')">Mastercard Test</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="fillTestUpi('demo@oksbi')">Test UPI</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const methodInput = document.getElementById('id_payment_method');
+  const tabs = document.querySelectorAll('.method-tab');
+  const sections = document.querySelectorAll('.method-section');
+
+  function activateMethod(method) {
+    methodInput.value = method;
+    tabs.forEach(t => t.classList.toggle('active', t.dataset.method === method));
+    sections.forEach(s => s.style.display = 'none');
+
+    if (method === 'credit_card' || method === 'debit_card') {
+      document.getElementById('section-card').style.display = 'block';
+    } else {
+      const target = document.getElementById('section-' + method);
+      if (target) target.style.display = 'block';
+    }
+  }
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => activateMethod(tab.dataset.method));
+  });
+
+  activateMethod(methodInput.value || 'credit_card');
+
+  function fillTestCard(num, exp, cvv) {
+    activateMethod('credit_card');
+    document.getElementById('id_card_holder_name').value = 'Demo Customer';
+    document.getElementById('id_card_number').value = num;
+    document.getElementById('id_card_expiry').value = exp;
+    document.getElementById('id_card_cvv').value = cvv;
+  }
+
+  function fillTestUpi(vpa) {
+    activateMethod('upi');
+    document.getElementById('id_upi_id').value = vpa;
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,19 @@
+# Django & REST Framework
+Django>=5.0
+djangorestframework>=3.15
+
+# Database Drivers
+PyMySQL>=1.1
+# mysqlclient>=2.2  # Optional native driver; PyMySQL is used out-of-the-box on Windows/Linux
+
+# Payment Gateway SDKs
+razorpay>=1.4
+stripe>=10.0
+requests>=2.32
+
+# Analytics & Document Generation
+reportlab>=4.2
+openpyxl>=3.1
+
+# Configuration
+python-dotenv>=1.0
