@@ -117,7 +117,11 @@ python manage.py runserver
 Open `http://127.0.0.1:8000/` in your browser (or sign in with `demo_user` / `DemoPass123!` after seeding).
 
 ---
+## Demo Login
 
+- Username: `demo_user`
+- Password: `DemoPass123!`
+  
 ## REST API Endpoints
 
 - `GET /api/transactions/` — List transactions (supports `?status=` and `?payment_method=`)
