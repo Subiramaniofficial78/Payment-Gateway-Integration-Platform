@@ -73,7 +73,8 @@ payment_gateway/
 ### 1. Virtual Environment & Dependencies
 
 ```bash
-cd payment_gateway
+git clone https://github.com/Subiramaniofficial78/Payment-Gateway-Integration-Platform.git
+cd Payment-Gateway-Integration-Platform
 python -m venv venv
 # Windows:
 venv\Scripts\activate
